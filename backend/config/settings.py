@@ -1,6 +1,7 @@
 from pathlib import Path
 from datetime import timedelta
 from decouple import config, Csv
+import dj_database_url
 
 
 # =====================================
@@ -28,6 +29,14 @@ ALLOWED_HOSTS = config(
     cast=Csv()
 )
 
+RENDER_EXTERNAL_HOSTNAME = config(
+    'RENDER_EXTERNAL_HOSTNAME',
+    default=''
+)
+
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
 
 # =====================================
 # APPLICATIONS
@@ -50,6 +59,8 @@ INSTALLED_APPS = [
     'games',
     'accounts',
     'orders',
+    'cloudinary',
+    'cloudinary_storage',
 ]
 
 
@@ -60,6 +71,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -85,7 +97,11 @@ WSGI_APPLICATION = 'config.wsgi.application'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+
+        'DIRS': [
+            BASE_DIR / 'templates',
+        ],
+
         'APP_DIRS': True,
 
         'OPTIONS': {
@@ -103,8 +119,17 @@ TEMPLATES = [
 # DATABASE
 # =====================================
 
+DATABASE_URL = config(
+    'DATABASE_URL',
+    default=''
+)
+
 DATABASES = {
-    'default': {
+    'default': dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=0,
+        ssl_require=True
+    ) if DATABASE_URL else {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
@@ -152,6 +177,13 @@ STATIC_URL = '/static/'
 
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+STATICFILES_DIRS = []
+
+FRONTEND_STATIC_DIR = BASE_DIR / 'frontend_static'
+
+if FRONTEND_STATIC_DIR.exists():
+    STATICFILES_DIRS.append(FRONTEND_STATIC_DIR)
+
 
 # =====================================
 # MEDIA FILES
@@ -160,6 +192,41 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 
 MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# =====================================
+# STORAGE
+# =====================================
+
+# =====================================
+# CLOUDINARY CONFIGURATION
+# =====================================
+
+CLOUDINARY_STORAGE = {
+    'CLOUD_NAME': config('CLOUDINARY_CLOUD_NAME'),
+    'API_KEY': config('CLOUDINARY_API_KEY'),
+    'API_SECRET': config('CLOUDINARY_API_SECRET'),
+    'SECURE': True,
+}
+
+
+# =====================================
+# STORAGE
+# =====================================
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage',
+    },
+
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if DEBUG else
+            'whitenoise.storage.CompressedStaticFilesStorage'
+        ),
+    },
+}
 
 
 # =====================================
@@ -187,6 +254,17 @@ CORS_ALLOW_CREDENTIALS = True
 
 
 # =====================================
+# CSRF CONFIGURATION
+# =====================================
+
+CSRF_TRUSTED_ORIGINS = config(
+    'CSRF_TRUSTED_ORIGINS',
+    default='',
+    cast=Csv()
+)
+
+
+# =====================================
 # AUTHENTICATION CONFIGURATION
 # =====================================
 
@@ -201,6 +279,20 @@ AUTH_COOKIE_SECURE = config(
     default=not DEBUG,
     cast=bool
 )
+
+
+# =====================================
+# RENDER DOMAIN CONFIGURATION
+# =====================================
+
+if RENDER_EXTERNAL_HOSTNAME:
+    RENDER_ORIGIN = f'https://{RENDER_EXTERNAL_HOSTNAME}'
+
+    CORS_ALLOWED_ORIGINS.append(RENDER_ORIGIN)
+
+    CSRF_TRUSTED_ORIGINS.append(RENDER_ORIGIN)
+
+    AUTH_ALLOWED_ORIGINS.append(RENDER_ORIGIN)
 
 
 # =====================================
@@ -239,6 +331,7 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
 }
 
+
 # =====================================
 # SECURITY CONFIGURATION
 # =====================================
@@ -257,7 +350,17 @@ CSRF_COOKIE_SECURE = not DEBUG
 
 SECURE_SSL_REDIRECT = not DEBUG
 
-SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
+if RENDER_EXTERNAL_HOSTNAME:
+    SECURE_PROXY_SSL_HEADER = (
+        'HTTP_X_FORWARDED_PROTO',
+        'https'
+    )
+
+SECURE_HSTS_SECONDS = config(
+    'SECURE_HSTS_SECONDS',
+    default=0,
+    cast=int
+)
 
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 

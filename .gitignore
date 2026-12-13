@@ -47,3 +47,7 @@ lerna-debug.log*
 # Operating system
 .DS_Store
 Thumbs.db
+
+backend/catalog_backup.json
+backend/frontend_static/
+backend/templates/index.html
